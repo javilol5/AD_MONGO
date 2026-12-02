@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class OpenApiConfig {
 
-    @Value("${app.version}")
+    @Value("${app.version:1.0.0}")
     private String version;
 
     @Value("${spring.application.name:nome}")

@@ -4,7 +4,6 @@ import javier.casal.model.Adestrador;
 import javier.casal.repository.AdestradorRepository;
 import javier.casal.model.Pokemon;
 import javier.casal.repository.PokemonRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -13,11 +12,8 @@ import java.util.Optional;
 @Service
 public class PokemonService {
 
-    @Autowired
-    private PokemonRepository pokemonRepository;
-
-    @Autowired
-    private AdestradorRepository adestradorRepository;
+    private final PokemonRepository pokemonRepository;
+    private final AdestradorRepository adestradorRepository;
 
     public PokemonService(PokemonRepository pokemonRepository,
                           AdestradorRepository adestradorRepository) {

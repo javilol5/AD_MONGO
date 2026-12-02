@@ -6,7 +6,6 @@ import javier.casal.model.Pokemon;
 import javier.casal.repository.AdestradorRepository;
 import javier.casal.repository.PokemonRepository;
 import javier.casal.service.PokemonService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,14 +17,17 @@ public class RestExample {
 
     public static final String MAPPING = "";
 
-    @Autowired
-    private PokemonRepository pokemonRepository;
+    private final PokemonRepository pokemonRepository;
+    private final AdestradorRepository adestradorRepository;
+    private final PokemonService pokemonService;
 
-    @Autowired
-    private AdestradorRepository adestradorRepository;
-
-    @Autowired
-    private PokemonService pokemonService;
+    public RestExample(PokemonRepository pokemonRepository,
+                       AdestradorRepository adestradorRepository,
+                       PokemonService pokemonService) {
+        this.pokemonRepository = pokemonRepository;
+        this.adestradorRepository = adestradorRepository;
+        this.pokemonService = pokemonService;
+    }
 
     @Operation(summary = "Crear un Pokemon")
     @PostMapping("/pokemons")
