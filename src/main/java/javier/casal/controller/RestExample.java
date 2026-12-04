@@ -1,14 +1,18 @@
 package javier.casal.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import javier.casal.model.Adestrador;
 import javier.casal.model.Pokemon;
-import javier.casal.repository.AdestradorRepository;
-import javier.casal.repository.PokemonRepository;
+import javier.casal.service.AdestradorService;
 import javier.casal.service.PokemonService;
+import javier.casal.dto.PokemonAdestradorRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.net.URI;
 import java.util.List;
 
 @RestController
@@ -17,22 +21,58 @@ public class RestExample {
 
     public static final String MAPPING = "";
 
-    private final PokemonRepository pokemonRepository;
-    private final AdestradorRepository adestradorRepository;
     private final PokemonService pokemonService;
+    private final AdestradorService adestradorService;
 
-    public RestExample(PokemonRepository pokemonRepository,
-                       AdestradorRepository adestradorRepository,
-                       PokemonService pokemonService) {
-        this.pokemonRepository = pokemonRepository;
-        this.adestradorRepository = adestradorRepository;
+    public RestExample(PokemonService pokemonService, AdestradorService adestradorService) {
         this.pokemonService = pokemonService;
+        this.adestradorService = adestradorService;
+    }
+
+    @GetMapping("/")
+    public ResponseEntity<Void> inicio() {
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .location(URI.create("/swagger-ui/index.html"))
+                .build();
     }
 
     @Operation(summary = "Crear un Pokemon")
     @PostMapping("/pokemons")
     public Pokemon crearPokemon(@RequestBody Pokemon pokemon) {
         return pokemonService.upsert(pokemon);
+    }
+
+    @Operation(summary = "Crear un Pokemon e un Adestrador asociados")
+    @PostMapping("/pokemons/com-adestrador")
+    public ResponseEntity<Pokemon> crearPokemonConAdestrador(
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    description = "Datos do Pokemon e do Adestrador que se gardarán en documentos separados",
+                    content = @Content(examples = @ExampleObject(value = """
+                            {
+                              "pokemon": {
+                                "nome": "Pikachu",
+                                "tipo": ["Eléctrico"],
+                                "nivel": 25,
+                                "habilidades": ["Impactrueno", "Ataque rápido"]
+                              },
+                              "adestrador": {
+                                "nome": "Ash",
+                                "idade": 10,
+                                "cidade": "Pueblo Paleta"
+                              }
+                            }
+                            """))
+            )
+            @RequestBody PokemonAdestradorRequest request) {
+        if (request == null || request.getPokemon() == null || request.getAdestrador() == null) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        request.getAdestrador().setId(null);
+        request.getPokemon().setId(null);
+        Adestrador adestrador = adestradorService.upsert(request.getAdestrador());
+        Pokemon pokemon = pokemonService.upsertWithAdestrador(request.getPokemon(), adestrador.getId());
+        return ResponseEntity.created(URI.create("/pokemons/" + pokemon.getId())).body(pokemon);
     }
 
     @Operation(summary = "Obter todos os Pokemon")
@@ -45,6 +85,17 @@ public class RestExample {
     @GetMapping("/pokemons/{id}")
     public ResponseEntity<Pokemon> obterPokemonPorId(@PathVariable String id) {
         return pokemonService.getPokemonById(id)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    @Operation(summary = "Obter o Adestrador dun Pokemon")
+    @GetMapping("/pokemons/{id}/adestrador")
+    public ResponseEntity<Adestrador> obterAdestradorDoPokemon(@PathVariable String id) {
+        return pokemonService.getPokemonById(id)
+                .filter(pokemon -> pokemon.getIdAdestrador() != null
+                        && !pokemon.getIdAdestrador().isBlank())
+                .flatMap(pokemon -> adestradorService.getAdestradorById(pokemon.getIdAdestrador()))
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -66,7 +117,7 @@ public class RestExample {
     @Operation(summary = "Eliminar un Pokemon")
     @DeleteMapping("/pokemons/{id}")
     public ResponseEntity<Void> eliminarPokemon(@PathVariable String id) {
-        if (pokemonRepository.existsById(id)) {
+        if (pokemonService.getPokemonById(id).isPresent()) {
             pokemonService.deletePokemon(id);
             return ResponseEntity.noContent().build();
         } else {
@@ -77,19 +128,19 @@ public class RestExample {
     @Operation(summary = "Crear un Adestrador")
     @PostMapping("/adestradores")
     public Adestrador crearAdestrador(@RequestBody Adestrador adestrador) {
-        return pokemonService.upsert(adestrador);
+        return adestradorService.upsert(adestrador);
     }
 
     @Operation(summary = "Obter todos os Adestradores")
     @GetMapping("/adestradores")
     public List<Adestrador> obterAdestradores() {
-        return pokemonService.listAdestradores();
+        return adestradorService.listAdestradores();
     }
 
     @Operation(summary = "Obter Adestrador por ID")
     @GetMapping("/adestradores/{id}")
     public ResponseEntity<Adestrador> obterAdestradorPorId(@PathVariable String id) {
-        return pokemonService.getAdestradorById(id)
+        return adestradorService.getAdestradorById(id)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -98,12 +149,12 @@ public class RestExample {
     @PutMapping("/adestradores/{id}")
     public ResponseEntity<Adestrador> actualizarAdestrador(@PathVariable String id,
                                                            @RequestBody Adestrador datos) {
-        return pokemonService.getAdestradorById(id)
+        return adestradorService.getAdestradorById(id)
                 .map(adestrador -> {
                     adestrador.setNome(datos.getNome());
                     adestrador.setIdade(datos.getIdade());
                     adestrador.setCidade(datos.getCidade());
-                    return ResponseEntity.ok(pokemonService.upsert(adestrador));
+                    return ResponseEntity.ok(adestradorService.upsert(adestrador));
                 })
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -111,8 +162,8 @@ public class RestExample {
     @Operation(summary = "Eliminar un Adestrador")
     @DeleteMapping("/adestradores/{id}")
     public ResponseEntity<Void> eliminarAdestrador(@PathVariable String id) {
-        if (adestradorRepository.existsById(id)) {
-            pokemonService.deleteAdestrador(id);
+        if (adestradorService.getAdestradorById(id).isPresent()) {
+            adestradorService.deleteAdestrador(id);
             return ResponseEntity.noContent().build();
         } else {
             return ResponseEntity.notFound().build();

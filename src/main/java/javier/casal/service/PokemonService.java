@@ -1,7 +1,5 @@
 package javier.casal.service;
 
-import javier.casal.model.Adestrador;
-import javier.casal.repository.AdestradorRepository;
 import javier.casal.model.Pokemon;
 import javier.casal.repository.PokemonRepository;
 import org.springframework.stereotype.Service;
@@ -13,15 +11,17 @@ import java.util.Optional;
 public class PokemonService {
 
     private final PokemonRepository pokemonRepository;
-    private final AdestradorRepository adestradorRepository;
 
-    public PokemonService(PokemonRepository pokemonRepository,
-                          AdestradorRepository adestradorRepository) {
+    public PokemonService(PokemonRepository pokemonRepository) {
         this.pokemonRepository = pokemonRepository;
-        this.adestradorRepository = adestradorRepository;
     }
 
     public Pokemon upsert(Pokemon pokemon) {
+        return pokemonRepository.save(pokemon);
+    }
+
+    public Pokemon upsertWithAdestrador(Pokemon pokemon, String idAdestrador) {
+        pokemon.setIdAdestrador(idAdestrador);
         return pokemonRepository.save(pokemon);
     }
 
@@ -35,21 +35,5 @@ public class PokemonService {
 
     public void deletePokemon(String id) {
         pokemonRepository.deleteById(id);
-    }
-
-    public Adestrador upsert(Adestrador adestrador) {
-        return adestradorRepository.save(adestrador);
-    }
-
-    public List<Adestrador> listAdestradores() {
-        return adestradorRepository.findAll();
-    }
-
-    public Optional<Adestrador> getAdestradorById(String id) {
-        return adestradorRepository.findById(id);
-    }
-
-    public void deleteAdestrador(String id) {
-        adestradorRepository.deleteById(id);
     }
 }
